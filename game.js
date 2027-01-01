@@ -1,3 +1,4 @@
+import {railway} from './railway.mjs'
 import {Drive} from './traction.mjs'
 import {reflection,foliage,surface,rand,rounded,bend,angle,facade} from './materials.js?v=20km'
 import R from './route.js'
@@ -196,7 +197,8 @@ const faultKm=R.points.slice(0,-1).map((p,i)=>p+900+Math.random()*1800)
 const colorsOfDay=[[0xffedd4,0xffd695,1.92],[0xdfeef7,0xfff0d7,2.1],[0xffe6c6,0xffbd81,2.32]][Math.floor(Math.random()*3)]
 scene.fog.color.setHex(colorsOfDay[0]);sun.color.setHex(colorsOfDay[1]);sun.intensity=colorsOfDay[2]
 
-box(scene,meadow,0,-.5,54000,1200,.8,114000)
+cover.repeat.set(340,240)
+const ground=box(scene,meadow,0,-.5,0,1200,.8,1140)
 for(let z=-360;z<2040;z+=6){
  layer="line"
  for(let x of [0,5]){
@@ -280,7 +282,7 @@ for(let z of [360,1450]){
  box(world,steel,2,10.5,z+s*5.9,92,.16,.16)
  for(let x=-42;x<46;x+=2)box(world,steel,x,10,z+s*5.9,.13,1.1,.13)}
 }
-layer="line"
+layer="wires"
 for(let x of [0,5]){
  for(let z=-371;z<2029;z+=50){
  let a=x?9:(z>=-90&&z<95?-16:-4)
@@ -405,11 +407,147 @@ for(const mid of rivers){
  }
 }
 
+const rail=railway(R),routeX=d=>bend(d)+rail.offset(d)
+const routeAngle=d=>Math.atan((routeX(d+1)-routeX(d-1))/2)
+const inYard=d=>rail.yards.some(y=>d>y.a-75&&d<y.b+75)
+const onRoad=d=>rail.roads.some(a=>Math.abs(a-d)<60)
+const crossings=[]
+for(const d of rail.roads){
+ box(world,asphalt,2.5,.14,d,97,.32,9)
+ for(let i=-43;i<47;i+=5)box(world,white,i,.311,d,2.7,.02,.13)
+ const gates=[]
+ for(const s of [-1,1]){
+  const x=2.5+11*s
+  box(world,white,x,.323,d+s*2, .28,.02,3.8)
+  box(world,steel,x,.97,d+4.4*s,.5,1.6,.48)
+  const arm=group();arm.position.set(x+bend(d+4.4*s),1.58,d+4.4*s)
+  for(let i=0;i<8;i++)box(arm,i%2?white:red,0,0,-s*(i+.5)*.57,.14,.18,.58)
+  const lamp=new T.MeshBasicMaterial()
+  for(let i of [-1,1]){
+   box(world,white,x,3.7,d+5*s,.13,1.8,.18).rotation.x=i*.83
+   box(world,dark,x,2.63,d+5*s+i*.27,.21,.53,.53,round).rotation.z=1.57
+   box(world,lamp,x+.13*s,2.63,d+5*s+i*.27,.22,.33,.33,round).rotation.z=1.57
+  }
+  box(world,steel,x,1.83,d+5*s,.1,3.6,.1)
+  const car=cars[s>0?0:1].g.clone();scene.add(car)
+  gates.push({arm,car,s,lamp,u:-36+(s>0?15:0)})
+ }
+ crossings.push({d,gates,angle:1})
+}
+for(const [a,b,l] of rail.works){
+ for(const [d,t] of [[a-900,String(l)],[a,'Н'],[b,'К']]){
+  box(world,steel,-2.36,1.4,d,.1,2.8,.1)
+  box(world,0xffbe13,-2.36,2.6,d,1.3,1,.1)
+  label(world,t,-2.36,2.6,d-.07,1.2,.83,'black',Math.PI)
+ }
+ for(let d=a;d<b;d+=12){
+  box(world,0xff6721,-2,.65,d,.15,1.25,.15)
+  box(world,white,-2,1,d,.16,.17,.16)
+  if(d%48===a%48){
+   for(let i of [-1,1])box(world,dark,-3+i*.14,.38,d,.19,.76,.25)
+   box(world,0xff6100,-3,1.05,d,.59,.65,.38)
+   box(world,white,-3,1,d,.61,.09,.41)
+   box(world,0xc38963,-3,1.51,d,.29,.32,.28)
+   box(world,0xffb400,-3,1.72,d,.4,.19,.4,round)
+   for(let i=0;i<5;i++)box(world,steel,-5,.26+i*.17,d,2.4,.15,.46)
+  }
+ }
+}
+for(const y of rail.yards){
+ const mid=(y.a+y.b)/2
+ for(let d=y.a+40;d<y.b;d+=52){
+  for(const s of [-1,1]){
+   const x=s<0?-34:y.count*5+23
+   if(Math.cos(d*.17)>0){
+    const h=5+Math.abs(Math.sin(d))*9
+    box(world,blocks[Math.floor(d/52+100)%blocks.length],x,h/2,d,17,h,30)
+    box(world,steel,x,h,d,17.4,.4,30.4)
+   }
+   for(let j=0;j<5;j++){
+    const a=x-11*s+Math.sin(d+j)*2
+    box(world,0x443733,a,2.4,d+j*7,.38,4.8,.38)
+    box(world,greens[j%3],a,5,d+j*7,4.5,6,5,leaf)
+   }
+  }
+ }
+ if(y.park){
+  for(let d=y.a+135;d<y.b;d+=320){
+   box(world,steel,-2.2,2,d,.12,4,.12)
+   box(world,0x18488c,-2.2,3.6,d,3.3,.96,.16)
+   label(world,y.name.toUpperCase(),-2.2,3.6,d-.1,3.1,.71,'white',Math.PI)
+  }
+ }
+ for(let d=y.a;d<y.b;d+=48){
+  for(const x of [0,5]){
+   rod(world,dark,[x,6.35,d],[x,6.35,Math.min(y.b,d+48)],.038)
+   rod(world,dark,[x,8.6,d],[x,6.35,d],.04)
+  }
+  const edge=y.count*5+2
+  box(world,steel,edge,4.4,d,.32,8.8,.32)
+  box(world,steel,-16,4.4,d,.32,8.8,.32)
+  box(world,steel,(edge-16)/2,8.6,d,edge+16,.35,.4)
+ }
+ for(let j=2;j<y.count-Number(y.loop);j+=2){
+  for(let k=-6;k<=6;k++){
+   let d=mid+k*14
+   if(d<y.a+j*67||d>y.b-j*67)continue
+   let x=j*5,c=[0x864532,0x3e675f,0x693d31][(j+6+k)%3]
+   box(world,c,x,2.55,d,3,2.65,13.55)
+   box(world,dark,x,3.9,d,2.73,.1,13)
+   for(let i=-6;i<=6;i+=2)box(world,steel,x-1.52,2.55,d+i,.09,2.7,.13)
+   for(let i of [-5,5])box(world,dark,x,.85,d+i,2.85,1.08,3.6)
+  }
+ }
+}
+// Stream the turnout geometry in short sections using reusable instanced buffers.
+const trackMesh=new T.InstancedMesh(cube,flat,36000),matrix=new T.Object3D(),tint=new T.Color()
+trackMesh.frustumCulled=false;trackMesh.count=0;scene.add(trackMesh)
+let centerTile
+function sidings(z){
+ const tile=Math.round(z/60)*60
+ if(tile===centerTile)return
+ centerTile=tile;trackMesh.count=0
+ function piece(x,y,d,w,h,l,a,c){
+  const i=trackMesh.count++
+  matrix.position.set(x,y,d);matrix.rotation.y=a;matrix.scale.set(w,h,l);matrix.updateMatrix()
+  trackMesh.setMatrixAt(i,matrix.matrix);trackMesh.setColorAt(i,tint.set(c))
+ }
+ for(const p of rail.paths){
+  if(p.b<tile-300||p.a>tile+300)continue
+  const far=p.at((p.a+p.b)/2)>24
+  const stride=far?12:4
+  for(let d=Math.max(p.a,p.a+Math.floor((tile-300-p.a)/stride)*stride);d<p.b&&d<tile+300;d+=stride){
+   const b=Math.min(p.b,d+stride),x1=p.at(d)+bend(d),x2=p.at(b)+bend(b)
+   const x=(x1+x2)/2,u=(d+b)/2,a=Math.atan((x2-x1)/(b-d)),l=Math.hypot(x2-x1,b-d)
+   piece(x,.01,u,4.5,.17,l+.3,a,0x736b60)
+   if(!far)for(let i=0;i<5;i++)piece(x1+(x2-x1)*i/5,.14,d+(b-d)*i/5,2.8,.12,.27,a,0x6a5849)
+   for(let s of [-1,1]){
+    piece(x+s*.76,.227,u,.12,.17,l+.04,a,0x6c4231)
+    piece(x+s*.76,.316,u,.123,.036,l+.04,a,0xb9c0c1)
+   }
+   piece(x,6.35,u,.045,.045,l+.03,a,0x242522)
+   if(d===p.a||b===p.b){
+    const nose=d===p.a?d:b
+    const base=p.at(nose)+bend(nose)
+    const dir=d===p.a?1:-1
+    for(const side of [-1,1]){
+     piece(base+side*.67,.312,nose+dir*2.7,.065,.044,5.4,angle(nose)-dir*side*.03,0x93989b)
+    }
+    piece(x+1.85,.29,u,.6,.35,1,a,0x313336)
+    piece(x,.24,u,3.7,.11,.14,a,0x98989a)
+    if(p.dead&&b===p.b&&p.len<p.b-p.a)piece(x,1,u,3,1,.4,a,0xbb3429)
+   }
+  }
+ }
+ trackMesh.instanceMatrix.needsUpdate=true
+ if(trackMesh.instanceColor)trackMesh.instanceColor.needsUpdate=true
+}
+
 const signals=[]
-const lineSignals=Array.from({length:55},(_,i)=>400+i*2000)
+const lineSignals=rail.blocks
 for(let d of [...legs.map(l=>l.signal),...lineSignals]){
  const l=legs.find(l=>l.signal===d),sh=!!l,reverse=sh&&l.back,face=reverse?1:-1
- const x=sh?((l===legs.at(-1)?0:spur(d))+face*2.52):-2.83,lamps={}
+ const x=sh?((l===legs.at(-1)?0:spur(d))+face*2.52):rail.offset(d)-2.83,lamps={}
  const height=sh?2.45:4.4
  box(world,steel,x,height/2,d,.17,height,.17,round)
  box(world,dark,x,height,d,.73,sh?1.32:1.9,.45)
@@ -427,6 +565,7 @@ for(let d of [...legs.map(l=>l.signal),...lineSignals]){
  signals.push({d,lamps,l})
 }
 for(let [station,point] of R.points.entries()){
+ const start=world.children.length
  let base=point-2400+(station===0?400:0)
 for(let k=(2290+base);k<(2435+base);k+=5)box(world,0xafaba1,-5,.38,k,6,.86,5.1)
 for(let a=(2290+base);a<(2435+base);a+=5){
@@ -436,7 +575,7 @@ for(let a=(2290+base);a<(2435+base);a+=5){
  box(world,lit,-3.65,4.39,a,.24,.055,2.1)
  if(a%10===0){
  box(world,steel,-5,.5+2,a,.21,4,.21)
- for(let s of [-1,1])rod(world,steel,[-5,3.12,a],[-5+1.6*s,4.47,a],.12)
+ for(let s of [-1,1])rod(world,steel,[-5+rail.offset(point),3.12,a],[-5+rail.offset(point)+1.6*s,4.47,a],.12)
  box(world,0x743c23,-5,1.42,a+2,.63,.1,2.4)
  for(let s of [-1,1])box(world,dark,-5,1.1,a+2+s,.49,.59,.14)
  }
@@ -451,6 +590,7 @@ for(let a of [2320+base,2360+base,2400+base]){
  label(world,R.stations[station].toUpperCase(),-2.49,3.87,a,4,.56,'white',1.57)
 }
 label(world,R.stations[station].toUpperCase(),-6.42,4,2380+base,7,1.3,'black',1.57)
+ for(const m of world.children.slice(start))if(!m.userData.aligned)m.position.x+=rail.offset(point)
 }
 // Batch repeated meshes by geometry and material.
 function batch(g){
@@ -494,26 +634,79 @@ function passing(dt){
  }else place(g,d,5,1)
  }
 }
+const express=[]
+for(let j=0;j<7;j++){
+ const g=group()
+ box(g,white,0,2.65,0,3.18,3.35,22.7,soft)
+ box(g,steel,0,4.27,0,3.13,.37,22.55,soft)
+ box(g,red,0,1.66,0,3.21,.56,22.75)
+ for(let s of [-1,1]){
+  for(let k=-8;k<=8;k+=2)box(g,glass,s*1.6,3,k,.08,1.04,1.6)
+  for(let k of [-10,10])box(g,red,s*1.6,2.61,k,.08,2.82,1.12)
+  box(g,dark,0,.91,s*7.9,2.84,1.16,4.2)
+ }
+ if(!j){
+  box(g,red,0,2.61,11,3.26,3.36,1.7,soft)
+  box(g,glass,0,3.29,11.86,2.89,1.23,.12)
+  for(let x of [-1,1])box(g,lit,x,2,11.91,.56,.27,.15)
+ }
+ batch(g);express.push(g)
+}
+const freight=consist.slice(0,10).map(({g,a})=>{const copy=g.clone();scene.add(copy);return {g:copy,a}})
+function networkView(dt){
+ sidings(z)
+ const active=rail.events.find(e=>!e.clear&&Math.abs(z-e.d)<2900)
+ express.forEach((g,i)=>{
+  g.visible=!!active?.pass&&active.active&&Math.abs(active.head-i*23-z)<275
+  if(g.visible)place(g,active.head-i*23)
+ })
+ for(const {g,a} of freight){
+  g.visible=!!active&&!active.pass&&Math.abs(active.head+a-z)<270
+  if(g.visible)place(g,active.head+a,0,a===-34?1:0)
+ }
+ if(active?.pass&&active.active&&!active.horn&&active.head>z-95){
+  active.horn=true;play('horn')
+ }
+ if(active?.pass&&active.active)passGain=Math.max(passGain,1-Math.abs(active.head-z-70)/180)
+ for(const c of crossings){
+  const d=c.d
+  if(Math.abs(d-z)>1100)continue
+  const state=rail.crossing(d,z,incoming,c.angle,dt)
+  const close=state.closed
+  c.angle=state.angle
+  for(const gate of c.gates){
+   const {car,arm,lamp,s}=gate
+   arm.rotation.x=s*c.angle*1.47
+   lamp.color.set(close&&Math.floor(elapsed*3)%2?0xff2211:0x331618)
+   if(gate.u>-14||(!close&&c.angle===1))gate.u+=dt*9
+   else gate.u=Math.min(-14,gate.u+dt*9)
+   if(gate.u>47)gate.u=-47
+   car.position.set(bend(d)-s*gate.u,.31,d+s*2.15)
+   car.rotation.y=-s*Math.PI/2
+  }
+ }
+}
+
 function inDepot(){return !coupled&&phase!=='reverse'&&phase!=='contact'}
 function backwards(){return cabB}
 
 let elapsed=0
 function traffic(dt){
- elapsed+=dt;passing(dt)
+ elapsed+=dt;passing(dt);networkView(dt)
  for(let {g,a,reverse,wagon} of consist){
  let d=(wagon&&!coupled?-12:z)+a,mid=wagon?d:d+(reverse?8.5:-8.5)
- place(g,mid,0,reverse)
+ place(g,mid,rail.offset(mid),reverse);g.rotation.y=routeAngle(mid)+reverse*Math.PI
  if(!wagon&&inDepot()){g.position.x=lateral(mid);g.rotation.y=branchHeading(mid)+reverse*Math.PI}
  if(!wagon)g.translateZ(8.5)
  g.visible=(!inside||!!wagon&&phase==='reverse')&&(!wagon||a> -160)
  }
  for(let {g,s,k} of cars){
  let d=((elapsed*11*s+k*119+3400)%3100)-300;d+=Math.round((z-d)/3100)*3100
- g.visible=Math.abs(d-z)<220&&d>145&&!ruralAt(d)
+ g.visible=Math.abs(d-z)<220&&d>145&&!ruralAt(d)&&!inYard(d)&&!onRoad(d)
  if(g.visible)place(g,d,(s>0?5:0)+s*(k%3?14:19),s<0?1:0)
  }
  let eye=backwards()?z-33:z
- place(train,eye,0,backwards()?1:0)
+ place(train,eye,rail.offset(eye),backwards()?1:0);train.rotation.y=routeAngle(eye)+(backwards()?Math.PI:0)
  if(inDepot()){train.position.x=lateral(eye);train.rotation.y=branchHeading(eye)+(backwards()?Math.PI:0)}
 }
 for(let s of [-1,1]){
@@ -697,8 +890,8 @@ function hud(){
 function btn(parent,t,fn,c=''){let b=document.createElement('button');b.textContent=t;b.onclick=fn;b.className=c;parent.append(b);return b}
 let phase='request',coupled=false,stop=1,incident='',ack=false,checked=false,checkSpeed=0,dwell=0,previousSignal='',action=null
 $('route').onclick=()=>{
- const rows=R.stations.map((name,i)=>'<div class="point '+(i===stop?'next':'')+'"><span>'+name+'</span><span>'+(R.points[i]/1000).toFixed(1)+' км</span></div>').join('')
- menu('Воскресенск — Рязань I','Станции и остановочные пункты · 108,4 км'+rows+'<br><a href="https://ru.wikipedia.org/wiki/Рязанское_направление_Московской_железной_дороги" target="_blank" rel="noopener">Схема направления</a>')
+ const rows=R.stations.map((name,i)=>'<div class="point '+(i===stop?'next':'')+'"><span>'+name+(rail.yards.find(y=>y.name===name)?' · '+rail.yards.find(y=>y.name===name).count+' пут.':'')+'</span><span>'+(R.points[i]/1000).toFixed(1)+' км</span></div>').join('')
+ menu('Воскресенск — Рязань I','Станции и остановочные пункты · 108,4 км<p>Обгоны по боковому пути · Пески, Луховицы, Дивово. После открытия выходного ограничение 40 действует до выхода хвоста.</p><p>Рыбное · приёмо-отправочные парки А, Г, Д, Е · сортировочный Б · сортировочно-отправочный В.</p>Предупреждения'+rail.works.map(([a,b,l])=>'<div class="point"><span>'+a/1000+' — '+b/1000+' км</span><span>'+l+' км/ч</span></div>').join('')+rows+'<br><a href="https://ru.wikipedia.org/wiki/Рязанское_направление_Московской_железной_дороги" target="_blank" rel="noopener">Схема направления</a>')
 }
 const target=()=>R.points[stop],remaining=()=>target()-z
 const colors={blue:'#418aff',white:'#e9faff',red:'#ff3939',green:'#50eb91',yellow:'#ffcc32'}
@@ -722,13 +915,13 @@ function collector(i){
 for(let i=0;i<2;i++)$('tp'+i).onclick=()=>collector(i)
 const shunting=()=>['exit','reverse','setback'].includes(phase)
 const finalDistance=()=>R.length-z
-const approach=()=>finalDistance()<=100?5:finalDistance()<=500?20:finalDistance()<=2000?40:R.limit
+const approach=()=>finalDistance()<=100?5:finalDistance()<=500?20:finalDistance()<=2000?40:rail.status(z).limit
 const yardGoal=()=>legs[leg].goal
 const yardLimit=()=>phase==='reverse'&&z<18?3:phase==='setback'?7:15
 function aspect(d){
  if(d<400)return shunting()&&legs[leg].signal===d?'white':'blue'
  if(d<z||d===R.length)return 'red'
- return d===R.length-2000?'yellow':'green'
+ return rail.color(d)
 }
 function signal(){
  let yard=phase!=='run'
@@ -794,6 +987,8 @@ function mission(){
  if(!checked&&stop===1)return job(checkSpeed?'Снизьте скорость на 5 км/ч · затем II':'Проба на ходу · от 20 км/ч выберите V')
  let left=finalDistance()
  if(left<2300)return job(left<=120?'Стойте за 10–50 м до красного':left<=650?'К 100 м снизьте до 5 км/ч':left<=1200?'К 500 м снизьте до 20 км/ч':'К жёлтому снизьте до 40 км/ч')
+ const dispatch=rail.status(z)
+ if(dispatch.msg)return job(dispatch.msg)
  job('ПК '+Math.max(0,Math.floor(z/100))+' · '+R.stations[stop]+' — '+(dist/1000).toFixed(2)+' км · без остановки')
 }
 function depart(){
@@ -821,7 +1016,11 @@ function step(dt){
  if(phase==='release'&&valve===2&&pipe>=5&&brake<.08){phase='ready';play('ok')}
  if(phase!=='run')return
  v=Math.max(0,v+dt*(system.force/R.mass-.014-v*v*.000052-brake*.19))
+ const nextPost=rail.next(z)
  z+=dt*v
+ if(z>=nextPost&&nextPost<R.length&&rail.color(nextPost)==='red')return end('Проезд красного','Занятый блок-участок. Рейс завершён.')
+ const message=rail.update(z,v,dt)
+ if(message)radio(message)
  let left=finalDistance()
  if(supervised&&v*3.6<approach()-.3)supervised=false
  if(v*3.6>approach()+.5&&valve!==6&&valve!==5){
@@ -842,7 +1041,7 @@ function step(dt){
  }
  if(incident&&stop===21){ur=Math.max(0,ur-dt*1.6);pipe=Math.max(0,pipe-dt*1.6)}
  if(!stationCall&&remaining()<1000){
- stationCall=true;radio(stop===R.points.length-1?'Приём с остановкой у закрытого сигнала.':'Входной открыт. Следуйте по главному пути.',R.stations[stop])
+ stationCall=true;radio(stop===R.points.length-1?'Приём с остановкой у закрытого сигнала.':rail.offset(target())?'Приём на боковой под обгон. Следите за выходным.':'Следуйте по сигналам.',R.stations[stop])
  }
  if(remaining()<=0&&stop<R.points.length-1){
  if(!checked)return end('Проба не выполнена','На первом перегоне требовалась проба тормозов.')
@@ -991,6 +1190,7 @@ function frame(t){
  for(let left=dt;left>0&&!done;left-=.08){let h=Math.min(left,.08);pneumatics(h);updateDrive(h);if(next()<0)step(h)}
  if(t>tick){hud();tick=t+125}
  }
+ ground.position.z=Math.round(z/114)*114
  detailValues();mix();traffic(modal.open?0:dt)
  sun.target.position.set(bend(z),0,z-4);sun.position.copy(sun.target.position).add(new T.Vector3(-22,38,28))
  gl.shadowMap.autoUpdate=false
@@ -1003,6 +1203,7 @@ function frame(t){
  let local=d+m.position.z
  if(Math.abs(local-z)>=290){m.visible=false;continue}
  if(l!=="fixed"&&l!=="line"&&rivers.some(p=>Math.abs(p-local)<105)){m.visible=false;continue}
+ if(l!=='line'&&l!=='fixed'&&((l!=='wires'&&onRoad(local))||inYard(local)||l!=='wires'&&rail.works.some(([a,b])=>local>a-1000&&local<b+80))){m.visible=false;continue}
  let rural=ruralAt(local)
  m.visible=Math.abs(local-z)<290&&!(local<0&&['city','road','bridges'].includes(l))&&(l==="forest"?rural:!rural||!["city","road","bridges"].includes(l))
  }
@@ -1011,10 +1212,10 @@ function frame(t){
  gl.setViewport(0,innerHeight-visibleHeight,innerWidth,visibleHeight)
  cam.aspect=innerWidth/visibleHeight
  if(inside){
- cam.near=.05;let sign=backwards()?-1:1,eye=sign<0?z-33:z,curve=inDepot()?lateral:bend
+ cam.near=.05;let sign=backwards()?-1:1,eye=sign<0?z-33:z,curve=inDepot()?lateral:routeX
  cab.scale.x=Math.min(1,cam.aspect*.56);cam.position.set(curve(eye+sign*.14),3.59,eye+sign*.14);cam.fov=cam.aspect<1?80:Math.max(38,70/Math.sqrt(cam.aspect));cam.lookAt(curve(eye+sign*1.14),3.51,eye+sign*1.14)
  }else{
- let span=Math.max(15,18/a),d=Math.min(23,span),center=['reverse','contact'].includes(phase)?z-32-Math.min(2,(z+12)*.5):z-4.6,curve=inDepot()?lateral:bend
+ let span=Math.max(15,18/a),d=Math.min(23,span),center=['reverse','contact'].includes(phase)?z-32-Math.min(2,(z+12)*.5):z-4.6,curve=inDepot()?lateral:routeX
  cam.near=.12;cam.fov=2*Math.atan(Math.tan(Math.PI*23/180)*span/d)*180/Math.PI
  cam.position.set(curve(center)+d*Math.sin(yaw+angle(center)),2.6+d*pitch,center+d*Math.cos(yaw+angle(center)))
  cam.lookAt(curve(center),2.6-span*(a<1?.137:.096),center)

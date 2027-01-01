@@ -8,7 +8,7 @@ def embed(m):
  return '<style>'+read(m[1])+'</style>'
 page=re.sub(r'<link rel="stylesheet" href="([a-z]+\.css)[^"]*">',embed,read('index.html'))
 js=read('game.js')
-for module in ['materials.js','traction.mjs','route.js']:
+for module in ['railway.mjs','materials.js','traction.mjs','route.js']:
  source=read(module)
  uri='data:text/javascript;base64,'+b64encode(source.encode()).decode()
  js=re.sub(r"'\./"+re.escape(module)+r"(?:\?[^']*)?'",lambda _:"'"+uri+"'",js)
