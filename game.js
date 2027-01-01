@@ -1,3 +1,5 @@
+import {createSafety, invitationPost, signalNames} from './safety.mjs'
+const safety=createSafety()
 import {railway} from './railway.mjs'
 import {Drive} from './traction.mjs'
 import {reflection,foliage,surface,rand,rounded,bend,angle,facade} from './materials.js?v=20km'
@@ -550,14 +552,18 @@ for(let d of [...legs.map(l=>l.signal),...lineSignals]){
  const x=sh?((l===legs.at(-1)?0:spur(d))+face*2.52):rail.offset(d)-2.83,lamps={}
  const height=sh?2.45:4.4
  box(world,steel,x,height/2,d,.17,height,.17,round)
- box(world,dark,x,height,d,.73,sh?1.32:1.9,.45)
- box(world,0xddd8c6,x,height-1.17,d,.76,.38,.16)
- label(world,sh?l.id:String(lineSignals.indexOf(d)+1),x,height-1.17,d+.095*face,.65,.31,'#101722',reverse?0:Math.PI)
- for(let [j,key] of (sh?['white','blue']:['green','yellow','red']).entries()){
+ box(world,dark,x,height,d,.73,sh?1.32:3.1,.45)
+ box(world,0xddd8c6,x,height-(sh?1.17:2.18),d,.76,.38,.16)
+ label(world,sh?l.id:String(lineSignals.indexOf(d)+1),x,height-(sh?1.17:2.18),d+.095*face,.65,.31,'#101722',reverse?0:Math.PI)
+ for(let [j,key] of (sh?['white','blue']:['green','yellow','red','yellow2','moon']).entries()){
  let m=lamps[key]=new T.MeshBasicMaterial(),y=height+(sh?.28:.55)-j*.55
  box(world,steel,x,y,d+face*.24,.51,.12,.51,round).rotation.x=1.57
  box(world,m,x,y,d+face*.32,.4,.11,.4,round).rotation.x=1.57
  box(world,dark,x,y+.25,d+face*.44,.58,.05,.5)
+ }
+ if(!sh&&(d===10400||d===44400||d===78400)){
+  lamps.stripe=new T.MeshBasicMaterial()
+  box(world,lamps.stripe,x,height-1.83,d-.28,1.08,.16,.13)
  }
  if(sh){
  for(let j=0;j<4;j++)box(world,j%2?0xb22421:white,x,.26+j*.26,d,.205,.26,.205,round)
@@ -778,8 +784,8 @@ function refreshDesk(){
  let active=auxiliary()?auxPos:valve
  let warning=m.hot?'ПЕРЕГРЕВ':m.slip?'БОКСОВАНИЕ':hot>=113?'НАГРЕВ':m.sanding>0?'ПЕСОК':m.wet?'ВЛАЖНО':'НОРМА'
  gauge('mp','МПСУиД','<em>'+Math.round(m.volts)+' В</em>',panelRow('<output>'+Math.round(m.force)+' кН</output>',Math.round(m.amps)+' А'),panelRow(m.actual,''))
- gauge('blok','БЛОК','<b class="signalLamp"></b>',panelRow('<output>'+Math.round(v*3.6)+' км/ч</output>','/ '+speedLimit()),panelRow($('range').textContent,cabB?'Б':'А'))
- $('blok').style.setProperty('--lamp',colors[previousSignal]||'#888')
+ gauge('blok','БЛОК','<b class="signalLamp"></b>',panelRow('<output>'+Math.round(v*3.6)+' км/ч</output>','/ '+speedLimit()),panelRow($('range').textContent,alsn().label))
+ $('blok').style.setProperty('--lamp',alsn().color)
  gauge('engine','ТЭД','<em>'+Math.round(hot)+' °C</em>',panelRow(warning,'',hot>=113||m.slip?'warn':''),panelRow('ГР '+air.toFixed(1),'ТМ '+pipe.toFixed(1)))
  $('notch').textContent=p>0?'Тяга '+p*10+'%':p<0?'ЭДТ '+(-p*10)+'%':'Ноль'
  $('handle').value=p
@@ -834,6 +840,7 @@ $('horn').innerHTML=svg('M3 9h6l9-5v16l-9-5H3zM21 7v10M6 15v4h4v-3')
 let v=0,z=-934,air=0,pipe=0,power=0,brake=0,valve=2,ur=5.1,inside=false,yaw=-.73,pitch=.062,drag,timeout,done=false
 const raised=[false,false],positions=['','I','II','III','IV','V','VI'],modes=['','Отпуск и зарядка','Поездное','Без питания','С питанием','Служебное','Экстренное']
 function setValve(i){
+ if(safety.tripped&&i!==6)return tip('ЭПК · восстановление после остановки')
  if(phase==='run'&&supervised&&v*3.6>=approach()-.3&&i<5)return tip('Автоторможение до разрешённой скорости')
  if(i!==valve)play([1,2,5,6].includes(i)?'air':'relay')
  valve=i
@@ -904,6 +911,7 @@ function radio(msg,station=R.stations[Math.max(0,stop-1)]){
 $('radio').onclick=()=>{
  $('radio').classList.remove('unread')
  menu('Радиосвязь',logbook.length?logbook.map(s=>'<p>'+s+'</p>').join(''):'Вызовов пока нет')
+ btn(modal,'ДУ-61 и журнал безопасности',showSafety)
 }
 const live=()=>raised.some(Boolean)&&on[3]
 function collector(i){
@@ -915,7 +923,13 @@ function collector(i){
 for(let i=0;i<2;i++)$('tp'+i).onclick=()=>collector(i)
 const shunting=()=>['exit','reverse','setback'].includes(phase)
 const finalDistance=()=>R.length-z
-const approach=()=>finalDistance()<=100?5:finalDistance()<=500?20:finalDistance()<=2000?40:rail.status(z).limit
+const approach=()=>finalDistance()<=100?5:finalDistance()<=500?20:finalDistance()<=2000?40:Math.min(rail.status(z).limit,safetyLimit())
+function safetyLimit(){
+ const gap=invitationPost-z
+ if(gap>0&&gap<=2000&&!safety.invitation)return gap<=100?5:gap<=500?20:40
+ if(safety.invitation&&gap<=100&&z<8400)return 20
+ return 80
+}
 const yardGoal=()=>legs[leg].goal
 const yardLimit=()=>phase==='reverse'&&z<18?3:phase==='setback'?7:15
 function aspect(d){
@@ -923,19 +937,65 @@ function aspect(d){
  if(d<z||d===R.length)return 'red'
  return rail.color(d)
 }
+function displayedAspect(d){
+ const base=aspect(d)
+ if(d===invitationPost&&d>=z){
+  return safety.invitation?'invite':'red'
+ }
+ if(d===invitationPost-2000&&!safety.invitation&&base==='green')return 'yellow'
+ if(d===10400||d===44400||d===78400){
+  if(base==='yellow')return 'double'
+  if(base==='green')return d===44400?'flashing':'stripe'
+ }
+ return base
+}
+function alsn(){
+ if(phase!=='run')return {label:'АЛСН Б',color:colors.white}
+ const c=displayedAspect(rail.next(z))
+ if(c==='invite'||safety.invitation&&z>=invitationPost&&z<invitationPost+250)return {label:'АЛСН К',color:colors.red}
+ if(c==='red')return {label:'АЛСН КЖ',color:colors.red}
+ if(['yellow','double','flashing','stripe'].includes(c))return {label:'АЛСН Ж',color:colors.yellow}
+ return {label:'АЛСН З',color:colors.green}
+}
+function recordViolation(message){
+ safety.log.push({km:(z/1000).toFixed(3),message})
+}
+function safetyReport(){
+ return '<p>Журнал безопасности · '+safety.log.length+' нарушений</p>'+
+  safety.log.map(e=>'<p>'+e.km+' км · '+e.message+'</p>').join('')
+}
+function showSafety(){
+ if(modal.open)modal.close()
+ const warnings=rail.works.map(([a,b,l])=>'<p>'+a/1000+'–'+b/1000+' км · '+l+' км/ч · работы</p>').join('')
+ menu('ДУ-61 и журнал безопасности','<p>Предупреждения на рейс Воскресенск — Рязань I</p>'+warnings+safetyReport())
+ btn(modal,safety.document?'Закрыть':'Подтвердить получение ДУ-61',()=>{
+  safety.document=true
+  modal.close()
+  hud()
+ })
+}
 function signal(){
  let yard=phase!=='run'
  let d=yard?legs[leg].signal:lineSignals.find(s=>s>z)||R.length
- let c=aspect(d)
+ let c=displayedAspect(d)
  if(c!==previousSignal&&previousSignal&&phase==='run')play('ok');previousSignal=c
  for(let s of signals){
- let current=aspect(s.d)
- if(current===s.last)continue
- s.last=current
- for(let [key,m] of Object.entries(s.lamps))m.color.set(key===current?colors[key]:'#242b34')
+ let current=displayedAspect(s.d)
+ const blink=Math.floor(performance.now()/420)%2===0
+ const keyframe=current+(['flashing','stripe','invite'].includes(current)&&blink)
+ if(keyframe===s.last)continue
+ s.last=keyframe
+ const litKeys=({
+  double:['yellow','yellow2'],flashing:blink?['yellow','yellow2']:['yellow2'],
+  stripe:blink?['green','yellow','stripe']:['yellow','stripe'],
+  invite:blink?['red','moon']:['red']
+ })[current]||[current]
+ for(const [key,m] of Object.entries(s.lamps)){
+  m.color.set(litKeys.includes(key)?(colors[key]||colors[{yellow2:'yellow',moon:'white',stripe:'green'}[key]]):'#242b34')
  }
- $('light').style.background=colors[c];$('light').style.color=colors[c]
- $('aspect').textContent=({blue:'Манёвры запрещены',white:'Манёвры разрешены',red:'Стой',green:'Путь свободен',yellow:'Следующий закрыт'})[c]
+ }
+ $('light').style.background=colors[c]||(c==='invite'?colors.white:colors.yellow);$('light').style.color=$('light').style.background
+ $('aspect').textContent=({blue:'Манёвры запрещены',white:'Манёвры разрешены',red:'Стой',green:'Путь свободен',yellow:'Следующий закрыт'})[c]||signalNames[c]
  $('range').textContent=yard?legs[leg].id:Math.max(0,Math.round(d-z))+' м'
 }
 function job(msg,label,fn){
@@ -977,6 +1037,12 @@ function mission(){
  if(phase==='inspect')return job('IV · проверить тормоза вагонов','Осмотр',()=>{phase='release';tip('Колодки прижаты · отпуск II')})
  if(phase==='release')return job('Проба на месте · II до отпуска тормозов')
  if(phase==='ready')return job('Проба пройдена','Кабина А · отправление',()=>handover(false,depart))
+ if(phase==='run'){
+  if(safety.tripped)return job('ЭПК · экстренное торможение',v===0?'Восстановить ЭПК':null,()=>{
+   safety.reset();setValve(2)
+  })
+  if(safety.pending)return job('Проверка бдительности · подтвердите','РБ',()=>safety.acknowledge())
+ }
  if(incident){
  if(v>.01)return job(incident+' · остановитесь, кран V или VI')
  return job(incident,stop===9?'Восстановить БВ':'Проверить магистраль',()=>{if(stop===9)on[3]=true;incident='';ack=true;setValve(2);play('relay');radio('Неисправность устранена. Продолжайте движение.')})
@@ -985,6 +1051,13 @@ function mission(){
  if(supervised)return job('Автоторможение · до '+approach()+' км/ч')
  if(!live())return job('Выбег · тяга '+power*10+'% сохранена. Поднимите ТП')
  if(!checked&&stop===1)return job(checkSpeed?'Снизьте скорость на 5 км/ч · затем II':'Проба на ходу · от 20 км/ч выберите V')
+  const distance=invitationPost-z
+  if(distance>0&&distance<95&&!safety.invitation&&v===0)return job('ДСП · запросите пригласительный','Связь с ДСП',()=>{
+   safety.invitation=true
+   radio('Пригласительный открыт. Следуйте до следующего сигнала со скоростью до 20 км/ч.')
+  })
+  if(!safety.document)return job('Получите предупреждения на рейс','ДУ-61',showSafety)
+  if(distance>0&&distance<2000&&!safety.invitation)return job('Закрытый сигнал · '+Math.ceil(distance)+' м')
  let left=finalDistance()
  if(left<2300)return job(left<=120?'Стойте за 10–50 м до красного':left<=650?'К 100 м снизьте до 5 км/ч':left<=1200?'К 500 м снизьте до 20 км/ч':'К жёлтому снизьте до 40 км/ч')
  const dispatch=rail.status(z)
@@ -994,7 +1067,7 @@ function mission(){
 function depart(){
  phase='run';yaw=-.73;pitch=.062;ack=false;setValve(2);radio('Маршрут до Рязани I готов. Промежуточные станции проходите без остановки.')
 }
-function end(title,msg){done=true;power=0;v=0;menu(title,msg)}
+function end(title,msg){done=true;power=0;v=0;menu(title,msg+safetyReport())}
 let stationCall=false,warning=0,overspeeds=0,supervised=false
 function step(dt){
  if(shunting()){
@@ -1017,14 +1090,23 @@ function step(dt){
  if(phase!=='run')return
  v=Math.max(0,v+dt*(system.force/R.mass-.014-v*v*.000052-brake*.19))
  const nextPost=rail.next(z)
+ const nextAspect=displayedAspect(nextPost)
  z+=dt*v
- if(z>=nextPost&&nextPost<R.length&&rail.color(nextPost)==='red')return end('Проезд красного','Занятый блок-участок. Рейс завершён.')
+ if(z>=nextPost&&nextPost<R.length&&nextAspect==='red'&&nextPost!==invitationPost){
+  recordViolation('Проезд запрещающего сигнала')
+  return end('Проезд красного','Занятый блок-участок. Рейс завершён.')
+ }
+ if(z>=invitationPost&&nextPost===invitationPost&&!safety.invitation){
+  recordViolation('Проезд без разрешения ДСП')
+  return end('Проезд красного','Пригласительный сигнал закрыт.')
+ }
+ if(z>=invitationPost&&nextPost===invitationPost&&!safety.document)recordViolation('ДУ-61 не подтверждён')
  const message=rail.update(z,v,dt)
  if(message)radio(message)
  let left=finalDistance()
  if(supervised&&v*3.6<approach()-.3)supervised=false
  if(v*3.6>approach()+.5&&valve!==6&&valve!==5){
- if(!supervised)overspeeds++
+ if(!supervised){overspeeds++;recordViolation('Превышение скорости · '+Math.round(v*3.6)+' / '+approach()+' км/ч')}
  supervised=true
  setValve(5);play('alert');tip('Превышение · автоматическое торможение')
  }
@@ -1048,7 +1130,7 @@ function step(dt){
  radio('Проход отмечен. Следующая станция — '+R.stations[stop+1]+'.',R.stations[stop])
  stop++;ack=false;stationCall=false
  }
- if(left<=0)return end('Проезд красного','Поезд пересёк закрытый сигнал.')
+ if(left<=0){recordViolation('Проезд выходного сигнала');return end('Проезд красного','Поезд пересёк закрытый сигнал.')}
  if(left<=50&&!v)return end(left>=10?'Рейс завершён':'Слишком близко к сигналу','До красного '+left.toFixed(1)+' м. Пройдено '+(z/1000).toFixed(2)+' км. Автоторможений: '+overspeeds+'.')
  if(left<[2300,850,230,75][warning])radio(['Впереди жёлтый. Снижайте до 40 км/ч.','К 500 метрам не более 20 км/ч.','К 100 метрам не более 5 км/ч.','Остановка перед закрытым выходным.'][warning++],'Рязань I')
 }
@@ -1180,9 +1262,24 @@ $('clock').onclick=()=>{
  tip('Скорость симуляции ×'+rate)
 }
 let last=performance.now(),tick=0
+document.addEventListener('keydown',event=>{
+ if(event.code==='KeyB'&&safety.pending&&!modal.open)safety.acknowledge()
+})
 function frame(t){
  let dt=Math.min(1.5,(t-last)/1000);last=t
  if(!modal.open){
+ if(phase==='run'&&!done){
+  const event=safety.tick(dt,v>.5)
+  if(event==='check')play('alert')
+  if(event==='trip'){
+   recordViolation('Пропущена проверка бдительности · сработал ЭПК')
+   play('alert')
+  }
+  if(safety.tripped){
+   power=eb=0
+   if(valve!==6)setValve(6)
+  }
+ }
  if((phase==='run'&&checked&&!incident&&z<R.length-2400)||shunting())dt*=shunting()?Math.min(rate,4):rate
  else if(rate!==1){rate=1;$('clock').textContent='×1'}
  if(on[1]&&(!on[4]||live()))air=Math.min(on[4]?9:5,air+dt*1.35)
