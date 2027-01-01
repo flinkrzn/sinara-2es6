@@ -4,11 +4,26 @@
 @media(max-width:670px){header{gap:6px;padding:12px}header b{font-size:17px}#name{display:none}#route{font-size:13px}footer{flex-wrap:wrap;gap:8px;padding:12px;bottom:2%}article{flex-basis:100%;border:0;padding:0}#dial{width:78px;height:78px;padding:4px}#dial div{padding-top:7px}strong{font-size:33px}#meters{flex:1;margin:0 8px;line-height:1.6}#title{font-size:16px;margin:4px 0 8px}aside{top:19%}}
 @media(max-height:520px){header{padding:5px 2%}footer{padding:6px 12px;gap:10px;bottom:1%;flex-wrap:nowrap}#dial{width:82px;height:82px}#dial div{padding-top:5px}strong{font-size:32px}#title{font-size:15px;margin:2px 0}article{flex:auto}aside{top:18%;gap:4px}aside button,header button{width:43px;height:43px;min-height:40px}#drive button{min-height:38px}}
 #valve,#detents{grid-column:1/-1}#valve{font-size:13px;font-weight:bold;color:#d4deed;text-align:center}#detents{display:flex;gap:4px}#detents button{flex:1;min-width:0;border-radius:10px}#detents button:last-child{background:#bd3431;color:white}#detents .gold:last-child{outline:2px solid white}@media(max-height:520px){#drive{gap:3px}#drive button{min-height:33px}}@media(max-width:670px) and (max-height:520px){#meters{min-width:95px;font-size:12px}#dial{width:53px;height:53px}#dial strong{font-size:21px}#dial small{font-size:8px}#drive button{font-size:12px}#valve{font-size:11px}} </style><link rel="stylesheet" href="mobile.css?v=rzn">
-<header><i></i><b>2ЭС6 <span id=name>Синара</span></b><div id=route><span id=station></span><br><small id=dist>108,4 КМ</small></div><div id=signal><span id=light></span><div><span id=aspect></span><br><span id=range></span></div></div>
+<link rel="stylesheet" href="cab.css"><header><i></i><b>2ЭС6 <span id=name>Синара</span></b><div id=route><span id=station></span><br><small id=dist>108,4 КМ</small></div><div id=signal><span id=light></span><div><span id=aspect></span><br><span id=range></span></div></div>
 <button class=off id=mute aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z M17 9q3 3 0 6M20 6q6 6 0 12"/></svg></button>
 <button id=full aria-label="Во весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id=help aria-label="Справка">?</button><button id=pause aria-label="Пауза"></button></header>
 <div id=mission hidden><span id=task></span><button class=gold id=act></button></div><aside><button id=view title="Сменить камеру"></button><button id=horn title="Тифон"></button><button id=panel title="Оборудование"></button></aside>
 <section id=aux hidden><button id=tp0></button><button id=tp1></button><button id=radio>ДСП</button><button id=clock hidden>×1</button></section><div id=tip></div>
+<section id="desk" aria-label="Пульт 2ЭС6">
+<button class="screen" id="mp" aria-label="МПСУиД — параметры тяги"></button>
+<button class="screen" id="blok" aria-label="БЛОК — движение и сигнализация"></button>
+<button class="screen" id="engine" aria-label="Состояние двигателей и тормозов"></button>
+<div class="plate bank" id="bank"></div>
+<div class="plate" id="controller">
+<div class="caption"><span>ЭДТ</span><span id="notch"></span><span>ТЯГА</span></div>
+<input id="handle" type="range" min="-10" max="10" value="0" step="1" aria-label="Контроллер тяги и электрического тормоза">
+<button id="electric">ЭДТ −</button><button id="neutral">Ноль</button><button id="traction">Тяга +</button>
+</div>
+<div class="plate" id="brakes">
+<div class="caption"><span id="valveType"></span><span id="pressure"></span></div>
+<button class="wide" id="sand">Песок</button><button class="wide" id="regen">Авто ЭДТ</button><button class="wide" id="walk">Кабина А</button>
+</div>
+</section>
 <footer><div id=dial><div><strong id=speed>0</strong><small>КМ/Ч</small></div></div><div id=meters></div><article><section id=start><small id=step></small><div id=title></div><button class=gold id=go></button></section><div id=drive></div></article></footer>
-<div id=soundgate><div><small>2ЭС6　 /　 ГРУЗОВОЙ РЕЙС</small><h1>Воскресенск<br>Рязань I</h1><p>108,4 км　·　34 пункта маршрута</p><button class=gold id=hear>Начать со звуком</button><button id=quiet>Без звука</button><p class=fine>При включении прозвучит тифон</p></div></div><dialog id=modal></dialog>
+<div id=soundgate><div><small>2ЭС6　 /　 КАБИНА 2.0</small><h1>Воскресенск<br>Рязань I</h1><p>108,4 км　·　34 пункта маршрута</p><button class=gold id=hear>Начать со звуком</button><button id=quiet>Без звука</button><p class=fine>При включении прозвучит тифон</p></div></div><dialog id=modal></dialog>
 <script src=three.js></script><script type=module src="game.js?v=rzn"></script></html>

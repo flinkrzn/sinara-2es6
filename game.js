@@ -1,3 +1,4 @@
+import {Drive} from './traction.mjs'
 import {reflection,foliage,surface,rand,rounded,bend,angle,facade} from './materials.js?v=20km'
 import R from './route.js'
 const T=THREE,$=id=>document.getElementById(id)
@@ -494,7 +495,7 @@ function passing(dt){
  }
 }
 function inDepot(){return !coupled&&phase!=='reverse'&&phase!=='contact'}
-function backwards(){return ['reverse','setback'].includes(phase)}
+function backwards(){return cabB}
 
 let elapsed=0
 function traffic(dt){
@@ -515,39 +516,123 @@ function traffic(dt){
  place(train,eye,0,backwards()?1:0)
  if(inDepot()){train.position.x=lateral(eye);train.rotation.y=branchHeading(eye)+(backwards()?Math.PI:0)}
 }
-const board=document.createElement('canvas');board.width=1500;board.height=330
-let ctx=board.getContext('2d'),texture=new T.CanvasTexture(board);texture.colorSpace=T.SRGBColorSpace
-box(cab,new T.MeshBasicMaterial({map:texture}),0,2.73,1.18,3,.66,.05)
-box(cab,0x494846,0,2.33,.79,3.8,.22,1)
 for(let s of [-1,1]){
  box(cab,0x242526,s*1.54,3.77,1.25,.25,2,.26)
  rod(cab,dark,[s*1.2,3.04,1.26],[s*.89,3.33,1.26],.016)
  rod(cab,dark,[s*1.24,3.04,1.26],[s*.66,3.54,1.26],.019)
 }
 box(cab,dark,0,4.29,1.24,4,.29,.26)
-for(let i=-6;i<7;i++)box(cab,i%3?dark:red,i*.19,2.49,.96,.064,.13,.064,round)
-const lever=group(cab)
-lever.position.set(-.84,2.96,1.015)
-box(cab,steel,-.84,2.91,1.015,.42,.12,.42,round)
-box(cab,0x37383b,-.84,2.99,1.015,.37,.075,.37,round)
-rod(lever,0x272527,[0,.06,0],[0,.26,-.12],.073)
-rod(lever,red,[0,.24,-.1],[0,.48,-.17],.12)
-for(let i=0;i<6;i++)box(cab,white,-.84+.155*Math.sin(i*.72-1.8),3.037,1.015-.155*Math.cos(i*.72-1.8),.025,.014,.025)
-function instruments(){
- let handle=auxiliary()?auxPos:valve;lever.rotation.y=1.8-(handle-1)*.72;lever.rotation.z=(handle-2)*.16
- ctx.fillStyle='#484a49';ctx.fillRect(0,0,1500,330)
- for(let i=0;i<3;i++){
- let x=40+i*370;ctx.fillStyle='#151b23';ctx.fillRect(x,25,350,270);ctx.fillStyle='#0c2438';ctx.fillRect(x+12,38,326,211)
- ctx.font='bold 23px monospace';ctx.fillStyle='#6fcff9';ctx.fillText(['МПСУиД','КЛУБ-У','ПНЕВМАТИКА'][i],x+28,78)
- ctx.fillStyle='#a5ffb2';ctx.font='bold 40px monospace';ctx.fillText([raised.some(Boolean)?'3000 В':'0 В',Math.round(v*3.6)+' км/ч',air.toFixed(1)+' ГР'][i],x+28,147)
- for(let k=0;k<12;k++){ctx.fillStyle=k<[power, v*.54,air][i]?'#ffcd42':'#34536c';ctx.fillRect(x+25+25*k,194,19,29);ctx.fillStyle='#56616d';ctx.fillRect(x+25+25*k,263,18,14)}
- }
- for(let y of [86,244]){
- ctx.beginPath();ctx.arc(1310,y,73,0,7);ctx.fillStyle='#cae7ed';ctx.fill();ctx.strokeStyle='#182a36';ctx.lineWidth=7;ctx.stroke()
- for(let i=0;i<=10;i++){let a=2.35+i*.47;ctx.fillStyle='#102234';ctx.fillRect(1310+57*Math.cos(a),y+57*Math.sin(a),5,6)}
- let a=2.35+(y<100?air:pipe)*.47;ctx.beginPath();ctx.moveTo(1310,y);ctx.lineTo(1310+52*Math.cos(a),y+52*Math.sin(a));ctx.stroke()
- }texture.needsUpdate=true
+const system=new Drive()
+let cabB=false,eb=0,detail='',cabButtons=[],valveButtons=[],lastHot=false,lastSlip=false
+const switchNames=['АКБ','ВК','ТП','БВ','МК','МВ','РЕВ','ОТП']
+function showCab(value){
+ inside=value;cab.visible=value;document.body.classList.toggle('inCab',value)
+ hud()
 }
+function handover(destination=!cabB,after=null){
+ if(v>.01||power||eb||shunting())return tip('Остановитесь и переведите контроллер в ноль')
+ if(destination===cabB){after?.();return}
+ const letter=destination?'Б':'А'
+ menu('Переход в кабину '+letter,'Локомотив закреплён на время перехода. Управление будет передано другой секции.')
+ const transfer=btn(modal,'Занять кабину '+letter,()=>{
+  cabB=destination;modal.close();showCab(true);play('relay')
+  after?.();hud();tip('Управление из кабины '+letter)
+ },'gold')
+ modal.insertBefore(transfer,modal.querySelector('hr'))
+}
+function controller(n){
+ n=Math.round(T.MathUtils.clamp(n,-10,shunting()?2:10))
+ if(!n){eb=power=0;controls();return}
+ if(next()!==-1||(!shunting()&&phase!=='run')||incident||done)return tip('Сначала выполните задание рейса')
+ if(cabB!==(phase==='reverse'||phase==='setback'))return tip('Перейдите в нужную кабину на стоянке')
+ if(n<0&&(phase!=='run'||v<.65||!live()))return tip('ЭДТ доступен на линии при питании и скорости выше 3 км/ч')
+ if(system.hot)return tip('Сработала тепловая защита. Охладите ТЭД')
+ if(auxiliary()?auxPos>2||tc>.2:brake>.08||valve!==2)return tip('Выберите II и дождитесь отпуска')
+ if((power&&n<0)||(eb&&n>0)){power=eb=0;controls();return tip('Ноль · повторите набор нужного режима')}
+ power=Math.max(n,0);eb=Math.max(-n,0)
+ controls()
+}
+function chooseValve(i){
+ if(next()!==-1)return tip('Завершите запуск')
+ if(!auxiliary())return setValve(i)
+ auxPos=i;if(i>2)power=eb=0
+ play('air');controls();hud()
+}
+function panelRow(a,b,style=''){return '<span class="'+style+'">'+a+'<em>'+b+'</em></span>'}
+function gauge(id,title,a,b,c){
+ $(id).innerHTML='<span><small>'+title+'</small>'+a+'</span>'+b+c
+}
+function showDetails(which){
+ detail=which
+ menu(['МПСУиД · электропривод','БЛОК · поездная информация','Двигатели и пневматика'][which-1],'<section id="detailGrid"></section>')
+ if(which===3)btn(modal,'Переключить вентиляцию',()=>{system.cooling=!system.cooling;detailValues()})
+ detailValues()
+}
+function detailValues(){
+ if(!detail||!modal.open||!$('detailGrid'))return
+ let m=system
+ const rows=[
+ [['Режим',m.actual],['Сеть',Math.round(m.volts)+' В'],['Ток сети',Math.round(m.amps)+' А'],['Мощность',Math.round(m.kw)+' кВт'],['Усилие',Math.round(m.force)+' кН'],['Ток ТЭД',Math.round(m.motorAmps)+' А'],['Контроллер',(power-eb)*10+'%'],['Возврат в сеть',m.returned.toFixed(2)+' кВт·ч'],['На реостатах',m.dissipated.toFixed(2)+' кВт·ч']],
+ [['Кабина',cabB?'Б':'А'],['Скорость',(v*3.6).toFixed(1)+' км/ч'],['Допустимая',speedLimit()+' км/ч'],['Сигнал',$('aspect').textContent],['До сигнала',$('range').textContent],['Положение',(z/1000).toFixed(3)+' км'],['Автоторможения',overspeeds],['Следующий пункт',phase==='run'?R.stations[stop]:'Воскресенск']],
+ [['Секция А',m.temps[0].toFixed(1)+' °C'],['Секция Б',m.temps[1].toFixed(1)+' °C'],['Вентиляция',on[5]&&live()?m.cooling?'Полная':'Пониженная':'Откл.'],['Защита',m.hot?'Охлаждение до 103 °C':'Отключение при 144 °C'],['Вращение',Math.round(m.rpm)+' об/мин'],['Сцепление',m.slip?'Боксование':m.wet?'Влажно':'Сухо'],['Песок',m.sand.toFixed(0)+'%'],['ГР / ТМ',air.toFixed(1)+' / '+pipe.toFixed(1)+' бар'],['УР / ТЦ',ur.toFixed(1)+' / '+cylinder().toFixed(1)+' бар']]
+ ][detail-1]
+ $('detailGrid').innerHTML=rows.map(([a,b])=>'<div>'+a+'<output>'+b+'</output></div>').join('')
+}
+function speedLimit(){return phase==='run'?approach():shunting()?yardLimit():0}
+function cylinder(){return auxiliary()?tc:brake*.76}
+function refreshDesk(){
+ const m=system,hot=Math.max(...m.temps),p=power-eb
+ let active=auxiliary()?auxPos:valve
+ let warning=m.hot?'ПЕРЕГРЕВ':m.slip?'БОКСОВАНИЕ':hot>=113?'НАГРЕВ':m.sanding>0?'ПЕСОК':m.wet?'ВЛАЖНО':'НОРМА'
+ gauge('mp','МПСУиД','<em>'+Math.round(m.volts)+' В</em>',panelRow('<output>'+Math.round(m.force)+' кН</output>',Math.round(m.amps)+' А'),panelRow(m.actual,''))
+ gauge('blok','БЛОК','<b class="signalLamp"></b>',panelRow('<output>'+Math.round(v*3.6)+' км/ч</output>','/ '+speedLimit()),panelRow($('range').textContent,cabB?'Б':'А'))
+ $('blok').style.setProperty('--lamp',colors[previousSignal]||'#888')
+ gauge('engine','ТЭД','<em>'+Math.round(hot)+' °C</em>',panelRow(warning,'',hot>=113||m.slip?'warn':''),panelRow('ГР '+air.toFixed(1),'ТМ '+pipe.toFixed(1)))
+ $('notch').textContent=p>0?'Тяга '+p*10+'%':p<0?'ЭДТ '+(-p*10)+'%':'Ноль'
+ $('handle').value=p
+ $('valveType').textContent=(auxiliary()?'КВТ ':'КМ ')+positions[active]
+ $('pressure').textContent='УР '+ur.toFixed(1)+' · ТЦ '+cylinder().toFixed(1)
+ $('sand').textContent=m.sanding>0?'Песок '+Math.ceil(m.sanding)+' с':'Песок'
+ $('walk').textContent='Кабина '+(cabB?'Б':'А')
+ $('regen').textContent=m.mode==='auto'?'Авто ЭДТ':'Реостат'
+ $('regen').classList.toggle('active',m.mode==='resistor')
+ cabButtons.forEach((b,i)=>{
+  b.classList.toggle('active',i===2?raised.some(Boolean):on[i])
+  b.classList.toggle('due',i===next())
+  b.setAttribute('aria-pressed',String(i===2?raised.some(Boolean):on[i]))
+ })
+ valveButtons.forEach((b,i)=>b.classList.toggle('selected',active===i+1))
+}
+function initDesk(){
+ switchNames.forEach((name,i)=>{
+  let b=btn($('bank'),name,()=>toggle(i),'rocker')
+  b.title=names[i];b.setAttribute('aria-label',names[i]);cabButtons.push(b)
+ })
+ for(let i=1;i<=6;i++){
+  let b=btn($('brakes'),positions[i],()=>chooseValve(i),i===6?'emergency':'')
+  $('brakes').insertBefore(b,$('sand'));valveButtons.push(b)
+ }
+ $('handle').oninput=e=>{controller(+e.target.value);refreshDesk()}
+ $('neutral').onclick=()=>controller(0)
+ $('traction').onclick=()=>controller(power-eb+1)
+ $('electric').onclick=()=>controller(power-eb-1)
+ $('sand').onclick=()=>{if(!on[0]||air<3)return tip('Нет питания или воздуха');if(!system.scatter())return tip('Песок закончился');play('air')}
+ $('regen').onclick=()=>{system.mode=system.mode==='auto'?'resistor':'auto';tip(system.mode==='auto'?'Рекуперация с переходом на реостат':'Принудительное реостатное торможение')}
+ $('walk').onclick=()=>handover()
+ ;['mp','blok','engine'].forEach((id,i)=>$(id).onclick=()=>showDetails(i+1))
+ modal.addEventListener('close',()=>detail='')
+}
+function updateDrive(dt){
+ system.update(dt,{v,z,raised:raised.some(Boolean),live:live(),fan:on[5],traction:power,electric:eb,shunt:shunting(),load:R.force,limit:R.power})
+ if(system.hot!==lastHot){
+  lastHot=system.hot
+  if(lastHot){power=eb=0;controls();play('alert');tip('Перегрев ТЭД · тяга отключена. Включите полное охлаждение.',5000)}
+  else tip('Защита снята · можно набирать тягу')
+ }
+ if(system.slip&&!lastSlip){play('alert');tip('Боксование · сбросьте тягу или подайте песок')}
+ lastSlip=system.slip
+}
+
 const svg=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 $('view').innerHTML=svg('M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')
 $('panel').innerHTML=svg('M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4h4v4h-4zM14 10h4v4h-4zM6 16h4v4H6z')
@@ -559,7 +644,7 @@ function setValve(i){
  if(phase==='run'&&supervised&&v*3.6>=approach()-.3&&i<5)return tip('Автоторможение до разрешённой скорости')
  if(i!==valve)play([1,2,5,6].includes(i)?'air':'relay')
  valve=i
- if(i!==2)power=0
+ if(i!==2)power=eb=0
  controls()
 }
 const auxiliary=()=>!coupled&&phase!=='contact'
@@ -582,7 +667,7 @@ function toggle(i){
  if(incident)return tip("Сначала устраните неисправность")
  if(on[i]){
  if(i===2){raised.fill(!raised.some(Boolean));play('air');hud();return}
- if(v>.01||power||shunting())return tip('Завершите манёвр и остановите поезд')
+ if(v>.01||power||eb||shunting())return tip('Завершите манёвр и остановите поезд')
  on.fill(false,i);if(i<=2)raised.fill(false);brake=0;if(i<=1)air=pipe=0
  }else{
  if(i!==next())return tip('Сначала — '+names[next()])
@@ -601,10 +686,13 @@ function hud(){
  const caption=waiting()?'Зарядка · '+(n===2?air:pipe).toFixed(1)+' / 5,0 бар':svg('M12 2v10M7 5a9 9 0 1 0 10 0')+(['Включить АКБ','Включить ВК','Поднять','Включить БВ','Включить МК','Включить','Вперёд','Отпустить'][n]||'')
  if($('go').dataset.caption!==caption){$('go').dataset.caption=caption;$('go').innerHTML=caption}
  $('speed').textContent=Math.round(v*3.6);$('dial').style.setProperty('--v',3+v*9+'deg')
- $('meters').innerHTML='<span>'+ (raised.some(Boolean)?'3 000':'0')+' В</span><small>СЕТЬ</small><br><span>'+air.toFixed(1)+' бар</span><small>ГР</small><br><span>'+pipe.toFixed(1)+' бар</span><small>ТМ</small>'
+ $('meters').innerHTML='<span>'+ Math.round(system.volts)+' В</span><small>СЕТЬ</small><br><span>'+air.toFixed(1)+' бар</span><small>ГР</small><br><span>'+pipe.toFixed(1)+' бар</span><small>ТМ</small>'
 
  if(drive)$('valve').textContent=auxiliary()?'КВТ · ТЦ '+tc.toFixed(1)+' бар':'КМ · '+modes[valve]+' · УР '+ur.toFixed(1)
- mission();if(inside)instruments()
+ mission();if(inside){
+ refreshDesk()
+ if(n!==-1){$('mission').hidden=false;job(waiting()?caption:((n+1)+'/8 · '+names[n]))}
+ }
 }
 function btn(parent,t,fn,c=''){let b=document.createElement('button');b.textContent=t;b.onclick=fn;b.className=c;parent.append(b);return b}
 let phase='request',coupled=false,stop=1,incident='',ack=false,checked=false,checkSpeed=0,dwell=0,previousSignal='',action=null
@@ -670,7 +758,7 @@ function switchCab(nextPhase){
  radio(legs[leg].id+' открыт. Кабина '+(backwards()?'Б':'А')+' · '+(phase==='reverse'?'следуйте к составу':('до отметки, '+Math.round(Math.abs(yardGoal()-z))+' м.')))
 }
 function acceptLeg(){
- switchCab(leg===legs.length-1?'reverse':legs[leg].back?'setback':'exit')
+ handover(legs[leg].back,()=>switchCab(leg===legs.length-1?'reverse':legs[leg].back?'setback':'exit'))
 }
 function mission(){
  signal()
@@ -686,7 +774,7 @@ function mission(){
  if(next()!==-1)return
  if(phase==='request')return job('Депо · '+legs.length+' манёвров','Вызвать ДСП',acceptLeg)
  if(phase==='turn'){
- let change=legs[leg].back!==legs[leg-1].back
+ let change=legs[leg].back!==cabB
  return job(legs[leg].id+' · '+(change?'смените кабину':'запросите маршрут'),change?'В кабину '+(legs[leg].back?'Б':'А'):'Запрос ДСП',acceptLeg)
  }
  if(shunting())return job((backwards()?'Б':'А')+' · '+(leg+1)+'/'+legs.length+' · '+(phase==='reverse'?'к составу':(backwards()?'осаживание':'вперёд'))+' · '+(auxPos>2?'II для отпуска':'тяга +'))
@@ -695,11 +783,12 @@ function mission(){
  if(phase==='apply')return job(ur<=4.55?'Проба на месте · выберите IV':'Проба на месте · V до 4,5 бар, затем IV')
  if(phase==='inspect')return job('IV · проверить тормоза вагонов','Осмотр',()=>{phase='release';tip('Колодки прижаты · отпуск II')})
  if(phase==='release')return job('Проба на месте · II до отпуска тормозов')
- if(phase==='ready')return job('Проба пройдена','Кабина А · отправление',depart)
+ if(phase==='ready')return job('Проба пройдена','Кабина А · отправление',()=>handover(false,depart))
  if(incident){
  if(v>.01)return job(incident+' · остановитесь, кран V или VI')
  return job(incident,stop===9?'Восстановить БВ':'Проверить магистраль',()=>{if(stop===9)on[3]=true;incident='';ack=true;setValve(2);play('relay');radio('Неисправность устранена. Продолжайте движение.')})
  }
+ if(system.hot)return job('Защита ТЭД · дождитесь охлаждения')
  if(supervised)return job('Автоторможение · до '+approach()+' км/ч')
  if(!live())return job('Выбег · тяга '+power*10+'% сохранена. Поднимите ТП')
  if(!checked&&stop===1)return job(checkSpeed?'Снизьте скорость на 5 км/ч · затем II':'Проба на ходу · от 20 км/ч выберите V')
@@ -716,12 +805,12 @@ function step(dt){
  if(shunting()){
  const distance=Math.abs(yardGoal()-z)
  const pace=Math.min(yardLimit()/3.6,Math.sqrt(.7*distance)+.18,phase==="reverse"?Math.sqrt(.69+Math.max(0,distance-30)*.66):10)
- v=Math.max(0,v+dt*((live()?power:0)*.24-.022-tc*.32))
+ v=Math.max(0,v+dt*(system.force/196-.022-tc*.32))
  v=Math.min(v,pace)
  z+=dt*v*(backwards()?-1:1)
  if(distance<=.1||dt*v>=distance){
- z=yardGoal();v=power=0;controls()
- if(phase==='reverse'){phase='contact';inside=false;cab.visible=false;auxPos=2;tc=0;controls();play('couple');radio('Сцепка выполнена. Проверьте тормоза.')}
+ z=yardGoal();v=power=eb=0;system.force=0;controls()
+ if(phase==='reverse'){phase='contact';auxPos=2;tc=0;controls();play('couple');radio('Сцепка выполнена. Проверьте тормоза.')}
  else {leg++;phase='turn';auxPos=6;radio('Остановка. Ожидайте открытия '+legs[leg].id+'.')}
  }
  return
@@ -731,7 +820,7 @@ function step(dt){
  if(phase==='inspect'&&valve!==4)phase='apply'
  if(phase==='release'&&valve===2&&pipe>=5&&brake<.08){phase='ready';play('ok')}
  if(phase!=='run')return
- v=Math.max(0,v+dt*((live()?power:0)/10*Math.min(R.force,R.power/Math.max(1,v))/R.mass-.014-v*v*.000052-brake*.19))
+ v=Math.max(0,v+dt*(system.force/R.mass-.014-v*v*.000052-brake*.19))
  z+=dt*v
  let left=finalDistance()
  if(supervised&&v*3.6<approach()-.3)supervised=false
@@ -746,7 +835,7 @@ function step(dt){
  if(checkSpeed&&valve===2&&!checked&&brake<.1)checkSpeed=0
  }
  if(!ack&&!incident&&[9,21].includes(stop)&&z>faultKm[stop-1]){
- power=0;controls();play('alert')
+ power=eb=0;controls();play('alert')
  incident=stop===9?'Отключение БВ':'Утечка воздуха'
  if(stop===9)on[3]=false
  radio('Машинист, остановитесь. '+incident+'.')
@@ -766,20 +855,18 @@ function step(dt){
 }
 function controls(){
  let el=$('drive');el.replaceChildren()
- for(let s of [-1,1])btn(el,'Тяга '+(s<0?'−':'+')+'　'+power*10+'%',()=>{if(s>0&&(!shunting()&&phase!=="run"||incident))return tip("Выполните задание рейса");if((auxiliary()?auxPos>2||tc>.2:brake>.08||valve!==2)&&s>0)return tip('Выберите II и дождитесь отпуска');power=T.MathUtils.clamp(power+s,0,shunting()?2:10);controls()},s>0?'gold':'')
+ for(let s of [-1,1])btn(el,(eb?'ЭДТ ':'Тяга ')+(s<0?'−':'+')+'　'+(eb||power)*10+'%',()=>controller(Math.max(0,power-eb+s)),s>0?'gold':'')
  let info=document.createElement('div');info.id='valve';info.innerText='Кран · '+modes[valve];el.append(info)
  let row=document.createElement('div');row.id='detents';el.append(row)
  for(let i=1;i<=6;i++){let aux=auxiliary(),name=aux?['','Отпуск','Поездное','Ступень 1','Ступень 2','Ступень 3','Полное'][i]:modes[i]
- let b=btn(row,positions[i],()=>{
- if(!aux)return setValve(i)
- auxPos=i;if(i>2)power=0;play('air');controls();hud()
- },(aux?auxPos:valve)===i?'gold':'')
+ let b=btn(row,positions[i],()=>chooseValve(i),(aux?auxPos:valve)===i?'gold':'')
  b.title=name;b.setAttribute('aria-label',positions[i]+' '+name)}
 }
 controls()
 let modal=$('modal')
 function menu(t,msg='',equipment=false){
  modal.innerHTML='<h2>'+t+'</h2><p>'+msg+'</p>'
+ if(equipment)btn(modal,'Сменить кабину',()=>{modal.close();handover()})
  if(equipment&&on[2]){
  raised.forEach((state,i)=>btn(modal,'Токоприёмник '+(i+1)+(state?' ↑':' ↓'),()=>{
  modal.close();collector(i)
@@ -794,8 +881,8 @@ function menu(t,msg='',equipment=false){
 modal.oncancel=e=>{if(done)e.preventDefault()}
 $('panel').onclick=()=>menu('Оборудование','Отключение на стоянке сбрасывает последующие этапы.',true)
 $('pause').onclick=()=>menu('Пауза')
-$('help').onclick=()=>menu('Воскресенск — Рязань I','Запустите электровоз и вызовите ДСП. Выполняйте задания над пультом. После смены кабины снова нажмите «Тяга +». КВТ — вспомогательный кран, I и II отпускают тормоз, III–VI повышают давление в тормозных цилиндрах. После сцепки включается поездной кран КМ. В манёврах скорость и остановка у указателя контролируются автоматически.<br><br>После прицепки выполните пробы на месте и на ходу. V снижает давление, IV удерживает его, II отпускает тормоза. VI — экстренное торможение.<br><br>После пробы на ходу кнопка ×1 ускоряет время до ×2, ×4, ×8 и ×16. Перед жёлтым или при отказе вернётся обычная скорость. ТП1 и ТП2 переключаются на ходу. При обоих опущенных тяга исчезает, позиция сохраняется. После подъёма тяга возвращается. ДСП открывает журнал вызовов.<br><br>Сигналы через 2 км. Промежуточные станции проходим без остановок. Игровые ограничения перед красным — 40 км/ч у жёлтого, 20 за 500 м и 5 за 100 м. Остановитесь за 10–50 м. Модель условная, не инструкция для машиниста.')
-$('view').onclick=()=>{inside=!inside;cab.visible=inside;hud();tip(inside?'Кабина':'Внешний вид')}
+$('help').onclick=()=>menu('Воскресенск — Рязань I','Нажимайте подсвеченные тумблеры слева направо. Нажмите на экран МПСУиД, БЛОК или ТЭД для подробностей. Контроллер вправо — тяга, влево — электротормоз. Переходите через ноль. В режиме «Авто ЭДТ» при невозможности возврата энергии используется реостат. При боксовании нажмите «Песок». Для смены кабины остановитесь и поставьте контроллер на ноль. Запустите электровоз и вызовите ДСП. Выполняйте задания над пультом. После смены кабины снова нажмите «Тяга +». КВТ — вспомогательный кран, I и II отпускают тормоз, III–VI повышают давление в тормозных цилиндрах. После сцепки включается поездной кран КМ. В манёврах скорость и остановка у указателя контролируются автоматически.<br><br>После прицепки выполните пробы на месте и на ходу. V снижает давление, IV удерживает его, II отпускает тормоза. VI — экстренное торможение.<br><br>После пробы на ходу кнопка ×1 ускоряет время до ×2, ×4, ×8 и ×16. Перед жёлтым или при отказе вернётся обычная скорость. ТП1 и ТП2 переключаются на ходу. При обоих опущенных тяга исчезает, позиция сохраняется. После подъёма тяга возвращается. ДСП открывает журнал вызовов.<br><br>Сигналы через 2 км. Промежуточные станции проходим без остановок. Игровые ограничения перед красным — 40 км/ч у жёлтого, 20 за 500 м и 5 за 100 м. Остановитесь за 10–50 м. Модель условная, не инструкция для машиниста.')
+$('view').onclick=()=>{showCab(!inside);tip(inside?'Кабина '+(cabB?'Б':'А'):'Внешний вид')}
 cab.visible=false
 // Use native media for the horn and other recorded effects, without routing
 // them through a Web Audio context. Native playback starts on a user gesture.
@@ -814,13 +901,14 @@ function tone(hz,secs,volume,kind='sine'){
  o.connect(g).connect(ac.destination);o.start();o.stop(t+secs)
 }
 function enableSound(){
+ const entering=!started
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  started=true;muted=false
  for(const a of Object.values(media))a.muted=false
  $('mute').classList.remove('off')
  const horn=media.horn
  horn.currentTime=0;horn.volume=1
- horn.play().then(()=>{ $('soundgate').hidden=true;tip('Звук включён · нажмите на маршрут для списка станций',3600) }).catch(()=>{
+ horn.play().then(()=>{ $('soundgate').hidden=true;if(entering)showCab(true);tip('Звук включён · нажмите на маршрут для списка станций',3600) }).catch(()=>{
  $('soundgate').hidden=false
  $('hear').textContent='Повторить проверку звука'
  tone(440,.7,.25)
@@ -841,7 +929,7 @@ function enableSound(){
  }catch{}
 }
 $('hear').onclick=enableSound
-$('quiet').onclick=()=>{$('soundgate').hidden=true;started=true;muted=true;mix()}
+$('quiet').onclick=()=>{$('soundgate').hidden=true;showCab(true);started=true;muted=true;mix()}
 function play(n){
  if(!started||muted)return
  let a=media[n]
@@ -900,10 +988,10 @@ function frame(t){
  else if(rate!==1){rate=1;$('clock').textContent='×1'}
  if(on[1]&&(!on[4]||live()))air=Math.min(on[4]?9:5,air+dt*1.35)
  for(let arm of arms)arm.scale.y=T.MathUtils.damp(arm.scale.y,raised[arms.indexOf(arm)]?1:.1,4,dt)
- for(let left=dt;left>0&&!done;left-=.08){let h=Math.min(left,.08);pneumatics(h);if(next()<0)step(h)}
+ for(let left=dt;left>0&&!done;left-=.08){let h=Math.min(left,.08);pneumatics(h);updateDrive(h);if(next()<0)step(h)}
  if(t>tick){hud();tick=t+125}
  }
- mix();traffic(modal.open?0:dt)
+ detailValues();mix();traffic(modal.open?0:dt)
  sun.target.position.set(bend(z),0,z-4);sun.position.copy(sun.target.position).add(new T.Vector3(-22,38,28))
  gl.shadowMap.autoUpdate=false
  if(frame.lastShadow===undefined||Math.abs(frame.lastShadow-z)>.16||frame.prevView!==inside){gl.shadowMap.needsUpdate=true;frame.lastShadow=z;frame.prevView=inside}
@@ -918,10 +1006,13 @@ function frame(t){
  let rural=ruralAt(local)
  m.visible=Math.abs(local-z)<290&&!(local<0&&['city','road','bridges'].includes(l))&&(l==="forest"?rural:!rural||!["city","road","bridges"].includes(l))
  }
- let a=cam.aspect
+ let a=innerWidth/innerHeight
+ const visibleHeight=inside?Math.max(1,$('desk').getBoundingClientRect().top):innerHeight
+ gl.setViewport(0,innerHeight-visibleHeight,innerWidth,visibleHeight)
+ cam.aspect=innerWidth/visibleHeight
  if(inside){
  cam.near=.05;let sign=backwards()?-1:1,eye=sign<0?z-33:z,curve=inDepot()?lateral:bend
- cab.scale.x=Math.min(1,a*.60);cam.position.set(curve(eye+sign*.14),3.59,eye+sign*.14);cam.fov=a<1?85:69;cam.lookAt(curve(eye+sign*1.14),3.08,eye+sign*1.14)
+ cab.scale.x=Math.min(1,cam.aspect*.56);cam.position.set(curve(eye+sign*.14),3.59,eye+sign*.14);cam.fov=cam.aspect<1?80:Math.max(38,70/Math.sqrt(cam.aspect));cam.lookAt(curve(eye+sign*1.14),3.51,eye+sign*1.14)
  }else{
  let span=Math.max(15,18/a),d=Math.min(23,span),center=['reverse','contact'].includes(phase)?z-32-Math.min(2,(z+12)*.5):z-4.6,curve=inDepot()?lateral:bend
  cam.near=.12;cam.fov=2*Math.atan(Math.tan(Math.PI*23/180)*span/d)*180/Math.PI
@@ -930,4 +1021,4 @@ function frame(t){
  }
  cam.updateProjectionMatrix();sky.position.copy(cam.position);gl.render(scene,cam);requestAnimationFrame(frame)
 }
-arms.forEach(m=>m.scale.y=.1);hud();requestAnimationFrame(frame)
+initDesk();arms.forEach(m=>m.scale.y=.1);hud();requestAnimationFrame(frame)
