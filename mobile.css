@@ -1,0 +1,68 @@
+html,body{height:100dvh;width:100%;overscroll-behavior:none}
+body{--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
+header{padding-top:calc(12px + var(--top));padding-left:calc(3% + var(--left));padding-right:calc(3% + var(--right));gap:7px}
+header button{height:44px;width:44px;min-height:44px;border-radius:13px;flex-shrink:0}
+#mute.off{color:#ffb640;text-decoration:line-through}
+#mute.off svg{opacity:.42}
+#mute.off:after{content:'';position:absolute;width:26px;height:2px;background:#ffb640;transform:translate(-24px,11px) rotate(-45deg)}
+#signal{display:flex;align-items:center;font-size:13px;background:#101b28ed;padding:9px 13px;border-radius:14px;gap:12px;margin-right:8px;line-height:1.4}
+#light{width:13px;height:13px;border-radius:50%;box-shadow:0 0 11px currentColor;flex:none}
+#range{font-size:11px;color:#b9c9d6}
+#mission:not([hidden]){position:fixed;display:flex;align-items:center;gap:12px;top:calc(79px + var(--top));left:50%;transform:translateX(-50%);background:#101b28eb;border:1px solid #ffffff30;border-radius:16px;padding:8px 12px;max-width:90vw;font-weight:bold;box-shadow:0 4px 16px #0e16252b}
+#act{font-size:13px;min-height:41px;border-radius:11px;padding:0 12px}
+#tip{top:36%;z-index:4;pointer-events:none}
+aside{right:calc(3% + var(--right))}
+footer{bottom:calc(2% + var(--bottom));max-width:calc(96% - var(--right) - var(--left))}
+#route{white-space:nowrap}#station{font-weight:bold;font-size:16px}
+@media(max-width:850px){#name{display:none}header{gap:5px}#station{font-size:14px}#signal{font-size:11px}#mission:not([hidden]){width:max-content;font-size:13px}}
+@media(max-width:670px) and (orientation:portrait){
+ header{padding:calc(8px + var(--top)) 8px 16px;flex-wrap:wrap;justify-content:space-between}
+ header b,i{display:none}#route{margin:0 auto 0 2px}header button{width:39px;height:41px;min-height:41px}
+ #signal{order:10;width:100%;margin:2px 0 0;padding:7px 12px}
+ #signal div{display:flex;width:100%;justify-content:space-between}
+ #mission:not([hidden]){top:calc(96px + var(--top));width:calc(100% - 16px);max-width:100%;justify-content:space-between;line-height:1.3}
+ #task{flex:1}#act{max-width:48%}
+ aside{top:calc(175px + var(--top));gap:6px}aside button{width:44px;height:44px;min-height:44px}
+ footer{bottom:calc(6px + var(--bottom));width:calc(100% - 12px);max-width:100%;padding:10px 12px;gap:5px}
+ #meters{font-size:13px}#dial{height:70px;width:70px}#drive{gap:4px}#drive button{min-height:43px}
+ #tip{width:70%;font-size:13px}
+}
+@media(max-width:365px){#station{font-size:12px}#dist{letter-spacing:0;font-size:10px}#route{font-size:11px}header button{width:36px}}
+@media(orientation:landscape) and (max-height:520px){
+ header{padding-top:calc(4px + var(--top))}header b,i{display:none}#route{margin:0 auto 0 0}
+ #signal{padding:4px 10px}#mission:not([hidden]){top:calc(55px + var(--top));padding:5px 9px;font-size:12px;max-width:74%}
+ #act{min-height:36px}aside{top:calc(16% + var(--top))}
+ footer{bottom:calc(2px + var(--bottom));width:min(84%,730px);padding:5px 12px}
+ #drive{grid-template-columns:1fr 1fr 2fr;gap:4px}
+ #valve{grid-column:3;grid-row:1;align-self:center}#detents{grid-column:1/-1}
+ #drive button{min-height:39px;font-size:13px}#meters{font-size:12px;line-height:1.65}
+ #tip{font-size:12px}
+}
+@media(orientation:landscape) and (max-width:740px){
+ #drive{grid-template-columns:1fr 1fr}#valve{grid-row:2;grid-column:1/-1}#drive button{min-height:33px}
+ #signal{margin:0;gap:5px}header button{height:38px;min-height:38px;width:38px}#station{font-size:12px}
+ #dist{font-size:10px;letter-spacing:0}#meters{min-width:76px}#meters small{letter-spacing:0}
+}
+@media(max-height:680px) and (orientation:portrait){aside{top:calc(165px + var(--top))}#mission:not([hidden]){font-size:12px;padding:5px 9px}#dial{width:63px;height:63px}#dial strong{font-size:26px}#meters{line-height:1.45}footer{padding:7px 10px}}
+@media(max-width:350px){header{gap:3px}#station{font-size:11px}}
+#aux:not([hidden]){position:fixed;top:30%;left:calc(2% + var(--left));display:grid;gap:7px}
+#aux button{font-size:12px;padding:0 7px;min-width:52px;min-height:44px;border-radius:12px}
+#aux .up{color:#8deabb}#radio.unread{color:#ffcb54;box-shadow:inset 0 0 0 1px #ffcb54}
+#tip{width:max-content;max-width:min(66%,470px);font-size:13px;line-height:1.35;background:#10293bf5;border-color:#82bacc66}
+@media(orientation:portrait){#aux:not([hidden]){top:calc(175px + var(--top))}#tip{padding:9px;top:39%}#station{font-size:13px}}
+@media(orientation:landscape) and (max-height:520px){#aux:not([hidden]){top:calc(16% + var(--top));gap:4px}#aux button{min-height:40px}}
+@media(orientation:landscape) and (max-height:400px){#aux:not([hidden]){top:calc(15% + var(--top));gap:3px}#aux button{min-height:35px}}
+#route{cursor:pointer;min-width:0;max-width:35vw}#station,#dist{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+#route:after{content:"";display:block;width:32px;margin-top:3px;border-bottom:2px solid #ffc557}
+#signal{flex-shrink:0}
+#soundgate:not([hidden]){position:fixed;inset:0;z-index:10;display:flex;align-items:center;padding:7vw;background:linear-gradient(90deg,#081729f2,#081729a0 39%,transparent 90%)}
+#soundgate small{color:#ffd070;font-size:13px;letter-spacing:2px}
+#soundgate h1{font-size:clamp(34px,6.6vw,82px);letter-spacing:-.05em;line-height:1;margin:18px 0}
+#soundgate p{font-size:16px;text-shadow:0 1px 5px #081727}
+#soundgate button{padding:0 17px;margin:6px 6px 0 0;font-size:15px}
+#soundgate .fine{font-size:13px;color:#dce1ec;margin-top:12px}
+body:has(#soundgate:not([hidden])) :is(header,aside,footer,#mission,#aux){visibility:hidden}
+.point{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff24;padding:7px 0}
+.point.next,dialog a{color:#ffca62}
+@media(orientation:portrait){#soundgate:not([hidden]){align-items:flex-end;padding:6vw 6vw calc(7vh + var(--bottom));background:linear-gradient(0deg,#071525 8%,#071525e0 40%,transparent 68%)}#soundgate h1{font-size:10vw}#soundgate button{padding:0 12px;font-size:14px}#route{max-width:47vw}}
+@media(max-height:500px){#soundgate:not([hidden]){padding:4vw}#soundgate h1{font-size:11vh;margin:12px 0}#route{max-width:29vw}}
